@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn Everything</title><link rel="stylesheet" href="style.css">
+<style>
+.btn { display:block; text-align:center; text-decoration:none; font-weight:600; padding:16px 20px; border-radius:999px; margin:12px 0; }
+.primary { background:var(--accent); color:#0B0B10; }
+.secondary { border:1px solid var(--line); color:var(--text); }
+</style></head>
+<body><main>
+  <p id="kicker" style="margin:0">Learn Everything</p>
+  <h1 id="title">Learn Everything</h1>
+  <p id="blurb">Bite-sized, AI-written lessons on almost any subject.</p>
+  <a id="open" class="btn primary" href="#">Open in Learn Everything</a>
+  <a id="store" class="btn secondary" href="https://play.google.com/store/apps/details?id=com.learneverything.app">Get the app on Google Play</a>
+  <p id="note" style="font-size:.9rem">Don't have the app? Install it from Google Play and open it: this carries over automatically.</p>
+</main>
+<script>
+  // Links shared from the app land here (chat apps don't make learneverything:// links tappable):
+  //   ?invite=CODE                         a friend invite
+  //   ?id=TOPIC&t=Title&b=..&from=CODE     a shared course (from = the sharer's friend code)
+  // We open the app on the matching screen. Without the app, Google Play installs it and passes the
+  // invite/course through the install referrer, so the app picks it up on first launch.
+  var q = new URLSearchParams(location.search);
+  var invite = q.get('invite') || q.get('from') || '';
+  var id = q.get('id') || '';
+  var title = q.get('t');
+  var PKG = 'com.learneverything.app';
+  var $ = function (i) { return document.getElementById(i); };
+
+  var path, ref = new URLSearchParams();
+  if (invite) ref.set('invite', invite);
+  if (id) {
+    var pass = new URLSearchParams();
+    ['t', 'b', 'c', 's', 'from'].forEach(function (k) { if (q.get(k)) pass.set(k, q.get(k)); });
+    path = 'course/' + encodeURIComponent(id) + (pass.toString() ? '?' + pass.toString() : '');
+    ref.set('course', id);
+    if (title) ref.set('t', title);
+    if (q.get('c')) ref.set('c', q.get('c'));
+    $('kicker').textContent = 'A friend shared a course on Learn Everything';
+    if (title) { $('title').textContent = title; document.title = title + ' · Learn Everything'; }
+    $('blurb').textContent = q.get('b') || 'Learn it in bite-sized lessons, one swipe at a time.';
+  } else if (invite) {
+    path = 'invite/' + encodeURIComponent(invite);
+    $('kicker').textContent = 'Friend invite';
+    $('title').textContent = 'A friend invited you';
+    $('blurb').textContent = 'Open it in Learn Everything and you’ll be friends straight away: share courses and race on the weekly leaderboard.';
+    // Who invited you (public display name only).
+    fetch('https://pptmwepqaquoungkzazv.supabase.co/rest/v1/rpc/invite_name', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', apikey: 'sb_publishable_1rq6Dnhhz2DVeIiCHBpnJQ_05ijJivw' },
+      body: JSON.stringify({ p_code: invite }),
+    }).then(function (r) { return r.json(); }).then(function (name) {
+      if (typeof name === 'string' && name) { $('title').textContent = name.split(' ')[0] + ' invited you'; document.title = $('title').textContent + ' · Learn Everything'; }
+    }).catch(function () {});
+  }
+
+  var store = 'https://play.google.com/store/apps/details?id=' + PKG + (ref.toString() ? '&referrer=' + encodeURIComponent(ref.toString()) : '');
+  $('store').href = store;
+  var android = /android/i.test(navigator.userAgent);
+  var href = !path ? store
+    : android ? 'intent://' + path + '#Intent;scheme=learneverything;package=' + PKG + ';S.browser_fallback_url=' + encodeURIComponent(store) + ';end'
+    : 'learneverything://' + path;
+  $('open').href = href;
+  if (path && android) location.href = href; // try straight away; the buttons are there if the browser blocks it
+</script>
+</body></html>
